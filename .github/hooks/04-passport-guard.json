@@ -1,12 +1,11 @@
 {
-  "version": 1,
   "hooks": {
-    "preToolUse": [
+    "PreToolUse": [
       {
         "type": "command",
-        "bash": "python3 .github/hooks/scripts/passport_guard.py",
-        "cwd": ".",
-        "timeoutSec": 10
+        "command": "python3 .github/hooks/scripts/passport_guard.py",
+        "windows": "python .github/hooks/scripts/passport_guard.py",
+        "timeout": 10
       }
     ]
   }

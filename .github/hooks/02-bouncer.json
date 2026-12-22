@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "hooks": {
-    "preToolUse": [
+    "PreToolUse": [
       {
         "type": "command",
-        "bash": "python3 .github/hooks/scripts/bouncer.py",
-        "timeoutSec": 10
+        "command": "python3 .github/hooks/scripts/bouncer.py",
+        "windows": "python .github/hooks/scripts/bouncer.py",
+        "timeout": 10
       }
     ]
   }
