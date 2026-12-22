@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.ruff_cache/
 
 # Node / Vite
 node_modules/
@@ -13,3 +14,7 @@ frontend/dist/
 
 # OS / editor
 .DS_Store
+
+# Spec Kit local state (per checkout)
+.specify/feature.json
+.specify/.gitignore
