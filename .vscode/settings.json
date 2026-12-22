@@ -1,5 +1,9 @@
 {
   "chat.useCustomAgentHooks": true,
+  "chat.agent.enabled": true,
+  "files.exclude": {
+    "**/__pycache__": true
+  },
   "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
   "python.testing.pytestEnabled": true,
   "python.testing.pytestArgs": ["backend/tests"]
