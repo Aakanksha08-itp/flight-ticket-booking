@@ -1,66 +1,54 @@
-# Skyline Booking: Flight Ticket Booking Chatbot
+# Skyline Booking
 
-A chatbot that asks for your name, departure city, destination and travel date, then shows sample flights, a sample payment QR code, and a ticket with a PNR. Any real city works.
+Skyline Booking helps a traveller who wants to try a sample flight booking do one booking from start to finish in chat. They type their name, cities, travel date and, for international trips, a passport number. The app uses an OpenRouter model to resolve the city and date text the user types, and they get a sample QR payment and a ticket with a 6-character PNR. It is done when a user reaches a ticket with a PNR in under three minutes, with no errors.
 
-- **Frontend:** React + TypeScript + Vite, plain CSS (dark theme), in `frontend/`
-- **Backend:** Python 3.13 + FastAPI + uvicorn, managed with `uv`, in `backend/`
-- **AI:** OpenRouter, used only to turn free text into a city (name, country and airport code) or a travel date. Flights, fares and the domestic check come from code.
-- **Data:** sample flights generated in code. No database, no login, no real payment.
+![screenshot](docs/screenshot.png)
 
-The browser keeps the conversation and sends it back with every message. The backend stores nothing.
+## Run it in ten minutes
 
-## Setup
+1. `git clone … && cd flight-ticket-booking`
+2. `cp .env.example .env` and put your `OPENROUTER_API_KEY` in it
+3. `cd backend && uv sync`
+4. `uv run uvicorn app.main:app --port 8010` (backend on :8010)
+5. `cd frontend && npm install && npm run dev` (frontend on :5999 or next available port)
+6. Try: open the URL Vite prints and type your name
 
-### 1. Add your OpenRouter key
+Without a key the app starts and shows "model not configured" on the main action.
 
-Copy the template and paste your key after `OPENROUTER_API_KEY=`:
+## Configuration
 
-```bash
-cp .env.example .env
-```
+| Variable | Default | Meaning |
+|---|---|---|
+| `OPENROUTER_API_KEY` | none | Model key. Never commit it. |
+| `OPENROUTER_MODEL` | `openai/gpt-4o-mini` | Model name passed to the provider |
 
-`.env` lives at the project root and is gitignored, so the key is never committed.
+## Quality gates
 
-### 2. Start the backend (port 8010)
+`cd backend && uv run pytest -q && uv run ruff check .` — the suite runs offline; the model is mocked. CI runs the same on every push.
 
-```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --port 8010
-```
+## How the course tools were used
 
-### 3. Start the frontend
+| Tool | Where | Evidence |
+|---|---|---|
+| Spec Kit | `.specify/memory/constitution.md`, `specs/001-flight-booking/` | commits `89f2a81`…`d90a250`, one per stage |
+| Skill | `.github/skills/add-feature/SKILL.md` | `evidence/skill-used.md` |
+| Hooks | `.github/hooks/01…04-*.json` | `evidence/hooks-firing.md` |
+| MCP | `.vscode/mcp.json` → `fetch-docs` | `evidence/mcp-proof.md` |
+| Copilot | `.github/copilot-instructions.md`, `.github/prompts/` | — |
 
-In a second terminal:
+## What it does not do
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+- User accounts and login
+- Real payments and payment providers
+- Saved bookings, a database, or booking history
+- Live airline data. Flights are generated sample data.
+- Live airport or flight schedules. The model supplies only the city, country and airport code.
+- Cancelling or changing a booking
+- Sending tickets by email or SMS
+- Checking passport numbers against real issuing rules
+- Languages other than English
+- Opening hours from public pages
 
-Open the URL Vite prints (default http://localhost:5173; Vite picks another port if that one is busy). Vite proxies `/api` to `http://127.0.0.1:8010`. If you change the backend port, update `frontend/vite.config.ts` too.
+## Notice
 
-After changing `.env`, restart the backend. It reads the key once, at startup.
-
-### 4. Run the checks
-
-```bash
-cd backend
-uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-
-cd ../frontend
-npm run lint && npm run build
-```
-
-## Conversation flow
-
-1. Name
-2. Departure city, then destination city (any real city; the model resolves the name)
-3. Travel date
-4. Domestic or international? International routes ask for a passport number.
-5. Non-stop, connecting, or either. Total travel time is shown for each option.
-6. Pick a flight by number, then confirm the booking.
-7. Scan the sample QR code, then reply `yes` to get the PNR and ticket.
-
-Domestic means both cities are in the same country. Connecting flights stop in one of a few major hubs (for example Dubai or Singapore).
+Text marked ✦ was produced by a language model. This is a sample booking app for demonstration purposes. No real payments are taken and no real flights are booked.
