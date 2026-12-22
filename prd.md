@@ -1,10 +1,10 @@
 # Skyline Booking — PRD
 
-> **Skyline Booking** helps **a traveller who wants to try a sample flight booking** do **one booking from start to finish in chat**. They **type their name, cities, travel date and, for international trips, a passport number**, the app **uses an OpenRouter model to read the city and date text the user types**, and they get **a sample QR payment and a ticket with a 6-character PNR**. It is done when **a user reaches a ticket with a PNR in under three minutes, with no errors**.
+> **Skyline Booking** helps **a traveller who wants to try a sample flight booking** do **one booking from start to finish in chat**. They **type their name, cities, travel date and, for international trips, a passport number**, the app **uses an OpenRouter model to resolve the city and date text the user types**, and they get **a sample QR payment and a ticket with a 6-character PNR**. It is done when **a user reaches a ticket with a PNR in under three minutes, with no errors**.
 
 ## 1. One paragraph
 
-Skyline Booking helps a traveller who wants to try a sample flight booking do one booking from start to finish in chat. They type their name, cities, travel date and, for international trips, a passport number. The app uses an OpenRouter model to read the city and date text the user types, and they get a sample QR payment and a ticket with a 6-character PNR. It is done when a user reaches a ticket with a PNR in under three minutes, with no errors.
+Skyline Booking helps a traveller who wants to try a sample flight booking do one booking from start to finish in chat. They type their name, cities, travel date and, for international trips, a passport number. The app uses an OpenRouter model to resolve the city and date text the user types, and they get a sample QR payment and a ticket with a 6-character PNR. It is done when a user reaches a ticket with a PNR in under three minutes, with no errors.
 
 ## 2. User
 
@@ -43,10 +43,10 @@ A traveller who wants to see how a flight booking works. They know their cities 
 ## 6. Functional requirements
 
 - **FR-1** The user can enter a name, a departure city and a destination city (any real city), and a travel date that is today or later. Each is tested by the flow tests.
-- **FR-2** When a city is not recognised, the app asks the user for a real city and keeps the step. The departure and destination must differ.
+- **FR-2** When a place is not recognised as a real city, the app asks the user for a real city and keeps the step. The departure and destination must differ.
 - **FR-3** The app asks for a passport number only when the route is international, where international means the two cities are in different countries. A passport number must be one letter followed by seven digits. Other input is rejected and the app asks again.
 - **FR-4** The app shows the matching flights for the trip type. Non-stop shows only flights with no stop. Connecting shows only flights with one stop. Each flight shows airline, departure time, total travel time, route and fare.
-- **FR-5** The app repeats the city and date it read from the user's text, so the user can see the model's contribution and correct it.
+- **FR-5** The app repeats the city and date it resolved from the user's text, so the user can see the model's contribution and correct it.
 - **FR-6** When the model is unavailable (missing key, network error or an error status), the app shows a message, keeps the user's current step and text, and lets the user send the same answer again.
 - **FR-7** The app shows a sample QR code, labelled as sample, only after the user confirms the booking.
 - **FR-8** The app issues a 6-character PNR only after the user confirms payment with yes. A declined payment issues no ticket.
@@ -91,12 +91,12 @@ Anything added later is recorded in `specs/001-flight-booking/plan.md` with a re
 
 ## 11. Run modes
 
-- Development: two terminals. In `backend/`, run `uv run uvicorn app.main:app --port 8010`. In `frontend/`, run `npm run dev`. Vite proxies `/api` to port 8010. `./run.sh` is not written yet.
+- Development: two terminals. In `backend/`, run `uv run uvicorn app.main:app --port 8010`. In `frontend/`, run `npm run dev`. Vite proxies `/api` to port 8010. Restart the backend after changing `.env`. `./run.sh` is not written yet.
 - Demo machine: `docker compose up` is optional and not written yet.
 
 ## 12. Acceptance walkthrough
 
-1. Open the app at http://localhost:5173. You should see the welcome message asking for your full name.
+1. Open the app at the URL Vite prints (http://localhost:5173 by default; this project's dev server may use another port if 5173 is busy). You should see the welcome message asking for your full name.
 2. Type `Asha Rao` and send. You should see: "Thanks, Asha Rao. Which city are you flying from?"
 3. Type `Delhi`. You should see: "Got it, departing from Delhi. Which city are you flying to?"
 4. Type `Mumbai`. You should see: "Flying from Delhi to Mumbai. What is your travel date?"
@@ -115,7 +115,7 @@ Anything added later is recorded in `specs/001-flight-booking/plan.md` with a re
 - Email or SMS tickets
 - Live airline data
 - Real payments
-- More cities and airports
+- Airport and city data checked against a real source (today the model supplies the airport code)
 - `docker compose` demo setup
 - Passport checks against real issuing rules
 - Languages other than English

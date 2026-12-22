@@ -134,7 +134,7 @@ def test_invalid_passport_is_rejected_and_step_is_kept():
     assert "passport" not in result["state"]
 
 
-def test_unrecognised_city_lists_supported_cities_and_keeps_step():
+def test_unrecognised_place_asks_for_a_real_city_and_keeps_step():
     result = run(["Asha Rao"])
     result = handle_message(
         result["state"],
@@ -145,7 +145,7 @@ def test_unrecognised_city_lists_supported_cities_and_keeps_step():
     )
 
     assert result["state"]["step"] == "source"
-    assert "Delhi" in result["reply"]
+    assert "real city" in result["reply"]
 
 
 def test_destination_must_differ_from_source():

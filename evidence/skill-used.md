@@ -10,4 +10,4 @@ Live check, to run in Copilot Chat in Agent mode, after `/skills` lists `fare-ca
 /fare-calculator What is the fare for a connecting domestic flight?
 ```
 
-Paste the transcript here. It should cite the fare rules from `backend/app/main.py`. A connecting domestic fare is between INR 3,250 and INR 4,000, measured across the sample searches.
+Paste the transcript here. It should cite the fare rules from `backend/app/main.py`. A connecting domestic fare is between INR 3,000 and INR 4,000 across the sample searches.

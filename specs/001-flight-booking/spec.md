@@ -1,6 +1,6 @@
 # Feature Specification: Skyline Booking Chatbot
 
-**Feature Branch**: `001-flight-booking` (no git repository here, so no branch was created)
+**Feature Branch**: `001-flight-booking` (the repository has a `main` branch; this feature is in `specs/001-flight-booking/`)
 
 **Created**: 2026-12-22
 
@@ -82,7 +82,7 @@ Someone running or checking the app can see whether it is healthy and can trace 
 
 ### Edge Cases
 
-- What happens when a city is not in the supported list? The app lists the supported cities and asks again (FR-2).
+- What happens when the text is not a real city? The app asks for a real city and keeps the step (FR-2).
 - What happens when the departure and destination are the same city? The app asks for a different destination (FR-2).
 - What happens when the travel date is in the past? The app asks for a future date (FR-1).
 - What happens when the passport number is not one letter followed by seven digits? The app rejects it and asks again (FR-3).
@@ -97,8 +97,8 @@ Someone running or checking the app can see whether it is healthy and can trace 
 
 Copied verbatim from `prd.md` section 6.
 
-- **FR-1** The user can enter a name, a departure city and a destination city from the supported list, and a travel date that is today or later. Each is tested by the flow tests.
-- **FR-2** When a city is not recognised, the app lists the supported cities and asks again. The departure and destination must differ.
+- **FR-1** The user can enter a name, a departure city and a destination city (any real city), and a travel date that is today or later. Each is tested by the flow tests.
+- **FR-2** When a place is not recognised as a real city, the app asks the user for a real city and keeps the step. The departure and destination must differ.
 - **FR-3** The app asks for a passport number only when the route is international. A passport number must be one letter followed by seven digits. Other input is rejected and the app asks again.
 - **FR-4** The app shows the matching flights for the trip type. Non-stop shows only flights with no stop. Connecting shows only flights with one stop. Each flight shows airline, departure time, total travel time, route and fare.
 - **FR-5** The app repeats the city and date it read from the user's text, so the user can see the model's contribution and correct it.
@@ -120,8 +120,8 @@ Each FR maps to at least one automated test with the model mocked. "Covered" mea
 
 | FR | Test(s) | Status |
 |----|---------|--------|
-| FR-1 | `test_past_travel_date_is_rejected`, `test_domestic_nonstop_booking_issues_ticket_without_passport` | Covered (name and city entry through the flow tests) |
-| FR-2 | `test_unrecognised_city_lists_supported_cities_and_keeps_step`, `test_destination_must_differ_from_source` | Covered |
+| FR-1 | `test_past_travel_date_is_rejected`, `test_domestic_nonstop_booking_issues_ticket_without_passport`, `test_any_city_the_model_resolves_can_be_booked` | Covered |
+| FR-2 | `test_unrecognised_place_asks_for_a_real_city_and_keeps_step`, `test_unknown_place_is_rejected_and_step_is_kept`, `test_destination_must_differ_from_source` | Covered |
 | FR-3 | `test_international_route_requires_passport_before_flight_search`, `test_invalid_passport_is_rejected_and_step_is_kept` | Covered |
 | FR-4 | `test_nonstop_lists_only_direct_flights`, `test_connecting_lists_only_one_stop_flights` | Covered |
 | FR-5 | `test_reply_repeats_understood_city_and_date` | Covered |
