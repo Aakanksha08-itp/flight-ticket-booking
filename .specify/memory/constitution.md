@@ -1,16 +1,14 @@
 <!--
 SYNC IMPACT REPORT (temporary; remove before committing)
-- Version change: template (unversioned) -> 1.0.0
-- Principles: all template placeholders replaced by six principles (I to VI)
-- Added sections: Governance
-- Removed sections: template SECTION_2 and SECTION_3 placeholders (not in the requested structure)
-- Deferred TODOs: none. Ratification and amendment dates set to 2026-12-22 as requested.
-- Gaps to close: ruff is not yet a dependency; oxlint is not yet in CI (see principle III).
+- Version change: 1.0.0 -> 1.1.0 (MINOR: principle VI materially expanded)
+- Modified principles: VI "The model reads text, code decides" now covers city resolution
+  (name, country, airport code) and the country-based domestic rule.
+- Scope change: the fixed ten-city list is removed from prd.md section 4.
 -->
 
 # Skyline Booking Constitution
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-22
+**Version**: 1.1.0 | **Ratified**: 2026-12-22 | **Last Amended**: 2026-12-22
 
 ## Core Principles
 
@@ -53,9 +51,11 @@ starts with an edit to `prd.md`.
 
 ### VI. The model reads text, code decides
 
-The model MUST only turn the user's city or date text into a value. Flights, fares, travel times, PNRs
-and the QR payload MUST come from code, never from the model. Model output MUST be validated in code
-before it is used, and any output that fails validation MUST be treated as not understood.
+The model MUST only resolve the user's text into a value: a city name, its country and its 3-letter
+airport code, or a travel date. Flights, fares, travel times, PNRs and the QR payload MUST come from
+code, never from the model. Whether a route is domestic MUST be decided in code by comparing the two
+countries. Model output MUST be validated in code before it is used, and any output that fails
+validation MUST be treated as not understood.
 
 ## Governance
 

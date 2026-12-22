@@ -10,7 +10,8 @@ Skyline Booking is a flight ticket booking chatbot.
 ## Rules
 - The model sits behind the `LLMClient` protocol. Code calls `OpenRouterClient` only through it.
 - The browser keeps the conversation state. The backend stores nothing.
-- Flights, fares, PNRs and QR payloads come from code, never from the model.
+- The model resolves a city (name, country, airport code) or a date. Flights, fares, PNRs and QR payloads come from code.
+- Domestic means both cities are in the same country, decided in code.
 - Every change adds or updates a test. Tests mock the model. Never call OpenRouter from a test.
 - Never read, print or commit the OpenRouter key. It lives in the root `.env`.
 - Never write passport numbers, API keys or tokens to a file. The `preToolUse` hooks in `.github/hooks/` deny such writes.

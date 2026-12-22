@@ -8,9 +8,23 @@ MISSING_KEY_MESSAGE = "OPENROUTER_API_KEY is missing."
 PASSPORT = "P" + "1234567"
 
 
-def fake_city(text, cities):
-    # Stands in for the OpenRouter call: accepts only exact city names.
-    return text if text in cities else None
+# Stands in for the model: maps a place name to the city, country and airport code it would return.
+FAKE_PLACES = {
+    "delhi": {"city": "Delhi", "country": "India", "code": "DEL"},
+    "mumbai": {"city": "Mumbai", "country": "India", "code": "BOM"},
+    "bombay": {"city": "Mumbai", "country": "India", "code": "BOM"},
+    "london": {"city": "London", "country": "United Kingdom", "code": "LHR"},
+    "dubai": {"city": "Dubai", "country": "United Arab Emirates", "code": "DXB"},
+    "singapore": {"city": "Singapore", "country": "Singapore", "code": "SIN"},
+    "paris": {"city": "Paris", "country": "France", "code": "CDG"},
+    "bengaluru": {"city": "Bengaluru", "country": "India", "code": "BLR"},
+    "chennai": {"city": "Chennai", "country": "India", "code": "MAA"},
+    "kolkata": {"city": "Kolkata", "country": "India", "code": "CCU"},
+}
+
+
+def fake_place(text):
+    return FAKE_PLACES.get(text.strip().casefold())
 
 
 def fake_date(text, today):
@@ -22,7 +36,11 @@ def run(messages):
     result = {}
     for message in messages:
         result = handle_message(
-            state, message, extract_city=fake_city, extract_date=fake_date, today=TODAY
+            state,
+            message,
+            extract_place=fake_place,
+            extract_date=fake_date,
+            today=TODAY,
         )
         state = result["state"]
     return result
@@ -65,7 +83,11 @@ def test_international_route_asks_for_passport_and_keeps_it_on_ticket():
     )
 
     assert result["ticket"]["passport"] == PASSPORT
-    assert result["ticket"]["stops"] == "1 stop via Singapore"
+    assert result["ticket"]["stops"].startswith("1 stop via ")
+    assert (
+        "London" not in result["ticket"]["stops"]
+        and "Mumbai" not in result["ticket"]["stops"]
+    )
 
 
 def test_international_route_requires_passport_before_flight_search():
@@ -79,7 +101,7 @@ def test_past_travel_date_is_rejected():
     result = handle_message(
         result["state"],
         "2026-01-01",
-        extract_city=fake_city,
+        extract_place=fake_place,
         extract_date=fake_date,
         today=TODAY,
     )
@@ -97,7 +119,7 @@ def test_declined_payment_does_not_issue_ticket():
     assert result["state"]["step"] == "payment"
 
 
-def failing_city(text, cities):
+def failing_place(text):
     raise LLMError(MISSING_KEY_MESSAGE)
 
 
@@ -105,7 +127,7 @@ def test_invalid_passport_is_rejected_and_step_is_kept():
     state = run(["Ravi Kumar", "Mumbai", "London", "2027-03-02", "no"])["state"]
 
     result = handle_message(
-        state, "AB12345", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state, "AB12345", extract_place=fake_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["state"]["step"] == "passport"
@@ -117,7 +139,7 @@ def test_unrecognised_city_lists_supported_cities_and_keeps_step():
     result = handle_message(
         result["state"],
         "Atlantis",
-        extract_city=fake_city,
+        extract_place=fake_place,
         extract_date=fake_date,
         today=TODAY,
     )
@@ -130,7 +152,7 @@ def test_destination_must_differ_from_source():
     state = run(["Asha Rao", "Delhi"])["state"]
 
     result = handle_message(
-        state, "Delhi", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state, "Delhi", extract_place=fake_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["state"]["step"] == "destination"
@@ -140,7 +162,7 @@ def test_model_failure_keeps_step_and_flags_model_error():
     state = run(["Asha Rao"])["state"]
 
     result = handle_message(
-        state, "Delhi", extract_city=failing_city, extract_date=fake_date, today=TODAY
+        state, "Delhi", extract_place=failing_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["state"]["step"] == "source"
@@ -160,7 +182,7 @@ def test_qr_is_shown_only_after_booking_is_confirmed():
     ]
 
     result = handle_message(
-        state, "yes", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state, "yes", extract_place=fake_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["qr"].startswith("data:image/svg+xml;base64,")
@@ -171,7 +193,7 @@ def test_domestic_answer_on_international_route_follows_route():
     state = run(["Ravi Kumar", "Mumbai", "London", "2027-03-02"])["state"]
 
     result = handle_message(
-        state, "yes", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state, "yes", extract_place=fake_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["state"]["step"] == "passport"
@@ -182,7 +204,7 @@ def test_nonstop_lists_only_direct_flights():
     state = run(["Asha Rao", "Delhi", "Mumbai", "2027-01-15", "yes"])["state"]
 
     result = handle_message(
-        state, "non-stop", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state, "non-stop", extract_place=fake_place, extract_date=fake_date, today=TODAY
     )
 
     assert result["flights"]
@@ -193,7 +215,11 @@ def test_connecting_lists_only_one_stop_flights():
     state = run(["Asha Rao", "Delhi", "Mumbai", "2027-01-15", "yes"])["state"]
 
     result = handle_message(
-        state, "connecting", extract_city=fake_city, extract_date=fake_date, today=TODAY
+        state,
+        "connecting",
+        extract_place=fake_place,
+        extract_date=fake_date,
+        today=TODAY,
     )
 
     assert result["flights"]
@@ -207,3 +233,49 @@ def test_reply_repeats_understood_city_and_date():
         "Flying from Delhi to Mumbai" in run(["Asha Rao", "Delhi", "Mumbai"])["reply"]
     )
     assert "Travel date set to 2027-01-15" in result["reply"]
+
+
+def test_domestic_is_decided_by_country_not_by_user_answer():
+    # Delhi and Mumbai are both in India, so the route is domestic even if the user says "no".
+    state = run(["Asha Rao", "Delhi", "Mumbai", "2027-01-15"])["state"]
+
+    result = handle_message(
+        state, "no", extract_place=fake_place, extract_date=fake_date, today=TODAY
+    )
+
+    assert result["state"]["domestic"] is True
+    assert result["state"]["step"] == "trip_type"
+
+
+def test_unknown_place_is_rejected_and_step_is_kept():
+    state = run(["Asha Rao"])["state"]
+
+    result = handle_message(
+        state, "Atlantis", extract_place=fake_place, extract_date=fake_date, today=TODAY
+    )
+
+    assert result["state"]["step"] == "source"
+    assert "real city" in result["reply"]
+
+
+def test_any_city_the_model_resolves_can_be_booked():
+    # Paris is not in any fixed list; the model resolves it and the flow uses its country.
+    state = run(
+        [
+            "Asha Rao",
+            "Paris",
+            "London",
+            "2027-03-02",
+            "no",
+            PASSPORT,
+            "either",
+            "1",
+            "yes",
+            "yes",
+        ]
+    )
+    ticket = state["ticket"]
+
+    assert ticket["source"] == "Paris"
+    assert ticket["destination"] == "London"
+    assert ticket["passport"] == PASSPORT

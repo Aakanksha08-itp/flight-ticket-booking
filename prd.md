@@ -24,10 +24,10 @@ A traveller who wants to see how a flight booking works. They know their cities 
 - Real payments and payment providers
 - Saved bookings, a database, or booking history
 - Live airline data. Flights are generated sample data.
+- Live airport or flight schedules. The model supplies only the city, country and airport code.
 - Cancelling or changing a booking
 - Sending tickets by email or SMS
 - Checking passport numbers against real issuing rules
-- More than the ten supported cities
 - Languages other than English
 - Opening hours from public pages (see section 13)
 
@@ -42,9 +42,9 @@ A traveller who wants to see how a flight booking works. They know their cities 
 
 ## 6. Functional requirements
 
-- **FR-1** The user can enter a name, a departure city and a destination city from the supported list, and a travel date that is today or later. Each is tested by the flow tests.
-- **FR-2** When a city is not recognised, the app lists the supported cities and asks again. The departure and destination must differ.
-- **FR-3** The app asks for a passport number only when the route is international. A passport number must be one letter followed by seven digits. Other input is rejected and the app asks again.
+- **FR-1** The user can enter a name, a departure city and a destination city (any real city), and a travel date that is today or later. Each is tested by the flow tests.
+- **FR-2** When a city is not recognised, the app asks the user for a real city and keeps the step. The departure and destination must differ.
+- **FR-3** The app asks for a passport number only when the route is international, where international means the two cities are in different countries. A passport number must be one letter followed by seven digits. Other input is rejected and the app asks again.
 - **FR-4** The app shows the matching flights for the trip type. Non-stop shows only flights with no stop. Connecting shows only flights with one stop. Each flight shows airline, departure time, total travel time, route and fare.
 - **FR-5** The app repeats the city and date it read from the user's text, so the user can see the model's contribution and correct it.
 - **FR-6** When the model is unavailable (missing key, network error or an error status), the app shows a message, keeps the user's current step and text, and lets the user send the same answer again.
@@ -73,8 +73,8 @@ A traveller who wants to see how a flight booking works. They know their cities 
 - Provider: OpenRouter
 - Model name: `openai/gpt-4o-mini` by default, from the `OPENROUTER_MODEL` setting
 - System prompt: `backend/app/prompts/system.md`, loaded at startup. Task text for city and date is in `main.py`.
-- Output: JSON `{"value": ...}`, validated in code. A city must be in the supported list. A date must parse as an ISO date. Anything else is treated as not understood.
-- Task: one job only, extract a city or a travel date from the user's text.
+- Output: JSON `{"value": ...}`, validated in code. A place needs a city, a country and a 3-letter airport code. A date must parse as an ISO date. Anything else is treated as not understood.
+- Task: one job only, resolve a city (to a city name, country and airport code) or a travel date from the user's text.
 - Max tokens per call: 60 (`MAX_TOKENS` in `main.py`).
 - Requests per session: at most one model call per user message. The name, passport, yes/no and flight steps make no model call. No session limit exists yet.
 - Temperature: 0.

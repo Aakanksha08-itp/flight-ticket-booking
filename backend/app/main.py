@@ -45,19 +45,16 @@ MAX_TOKENS = 60  # the model only returns a short JSON value
 
 # ---------------------------------------------------------------- sample data
 
-# City -> (airport code, country)
-CITIES: dict[str, tuple[str, str]] = {
-    "Delhi": ("DEL", "India"),
-    "Mumbai": ("BOM", "India"),
-    "Bengaluru": ("BLR", "India"),
-    "Chennai": ("MAA", "India"),
-    "Kolkata": ("CCU", "India"),
-    "Hyderabad": ("HYD", "India"),
-    "Dubai": ("DXB", "United Arab Emirates"),
-    "Singapore": ("SIN", "Singapore"),
-    "London": ("LHR", "United Kingdom"),
-    "New York": ("JFK", "United States"),
-}
+# Major hubs used as the stop city on connecting flights. Not the user's cities.
+# City names, airport codes and countries come from the model (see extract_place).
+HUB_CITIES = [
+    ("Dubai", "DXB", "United Arab Emirates"),
+    ("Singapore", "SIN", "Singapore"),
+    ("London", "LHR", "United Kingdom"),
+    ("Mumbai", "BOM", "India"),
+    ("Delhi", "DEL", "India"),
+    ("Bengaluru", "BLR", "India"),
+]
 
 DOMESTIC_AIRLINES = [
     ("IndiGo", "6E"),
@@ -72,8 +69,6 @@ INTERNATIONAL_AIRLINES = [
     ("British Airways", "BA"),
     ("Qatar Airways", "QR"),
 ]
-DOMESTIC_HUBS = ["Mumbai", "Delhi", "Bengaluru"]
-INTERNATIONAL_HUBS = ["Dubai", "Singapore", "London"]
 
 DEPARTURE_TIMES = ["06:15", "11:40", "18:25", "21:05"]
 # Two non-stop and two connecting options per search.
@@ -105,8 +100,9 @@ def format_duration(minutes: int) -> str:
     return f"{hours}h {remainder:02d}m"
 
 
-def is_domestic(source: str, destination: str) -> bool:
-    return CITIES[source][1] == CITIES[destination][1]
+def is_domestic(source_country: str, destination_country: str) -> bool:
+    # Domestic means both places are in the same country. Comparison is case-insensitive.
+    return source_country.strip().casefold() == destination_country.strip().casefold()
 
 
 def search_flights(
@@ -117,13 +113,17 @@ def search_flights(
         hashlib.sha256(f"{source}|{destination}|{travel_date}".encode()).hexdigest(), 16
     )
     if domestic:
-        airlines, hubs = DOMESTIC_AIRLINES, DOMESTIC_HUBS
+        airlines = DOMESTIC_AIRLINES
         base_minutes, base_fare = 90 + (seed % 8) * 20, DOMESTIC_FARE_INR
     else:
-        airlines, hubs = INTERNATIONAL_AIRLINES, INTERNATIONAL_HUBS
+        airlines = INTERNATIONAL_AIRLINES
         base_minutes, base_fare = 240 + (seed % 8) * 30, INTERNATIONAL_FARE_INR
 
-    via_options = [hub for hub in hubs if hub not in (source, destination)]
+    hub_names = [
+        name
+        for name, _code, _country in HUB_CITIES
+        if name not in (source, destination)
+    ]
     results = []
     for index, stops in enumerate(STOPS):
         airline, code = airlines[(seed + index) % len(airlines)]
@@ -135,7 +135,7 @@ def search_flights(
                 "destination": destination,
                 "departure_time": DEPARTURE_TIMES[index],
                 "stops": stops,
-                "via": via_options[seed % len(via_options)] if stops else None,
+                "via": hub_names[seed % len(hub_names)] if stops else None,
                 # Connecting flights add the layover to the total travel time.
                 "travel_minutes": base_minutes + (LAYOVER_MINUTES if stops else 0),
                 # Connecting flights are slightly cheaper.
@@ -244,20 +244,28 @@ def default_client() -> LLMClient:
     )
 
 
-def extract_city(
-    text: str, cities: list[str], client: LLMClient | None = None
-) -> str | None:
+def extract_place(text: str, client: LLMClient | None = None) -> dict[str, str] | None:
+    """Ask the model for the city, country and main airport code of a place the user named.
+
+    Returns {"city", "country", "code"} or None. Every field is checked in code before use.
+    """
     prompt = (
-        "Task: map the user's city to exactly one item from this list: "
-        + ", ".join(cities)
-        + ". "
-        "If the text does not clearly name one of them, use null. "
-        'Reply only with JSON such as {"value": "Delhi"} or {"value": null}.'
+        "Task: identify the city the user named. Reply with a JSON object of the form "
+        '{"value": {"city": "...", "country": "...", "code": "XXX"}}. '
+        "Use the English city name, the English country name, and the 3-letter IATA code of its main airport. "
+        'If the text does not name a real city, use {"value": null}.'
     )
     value = (client or default_client()).complete_json(
         f"{SYSTEM_PROMPT}\n\n{prompt}", text
     )
-    return value if isinstance(value, str) and value in cities else None
+    if not isinstance(value, dict):
+        return None
+    city = str(value.get("city") or "").strip()
+    country = str(value.get("country") or "").strip()
+    code = str(value.get("code") or "").strip().upper()
+    if not city or not country or not re.fullmatch(r"[A-Z]{3}", code):
+        return None
+    return {"city": city, "country": country, "code": code}
 
 
 def extract_date(text: str, today: date, client: LLMClient | None = None) -> str | None:
@@ -280,7 +288,7 @@ def extract_date(text: str, today: date, client: LLMClient | None = None) -> str
 
 # ------------------------------------------------------------- conversation flow
 
-CityExtractor = Callable[[str, list[str]], "str | None"]
+PlaceExtractor = Callable[[str], "dict[str, str] | None"]
 DateExtractor = Callable[[str, date], "str | None"]
 
 
@@ -348,7 +356,7 @@ def _show_flights(state: dict) -> dict:
 def handle_message(
     state: dict | None,
     message: str,
-    extract_city: CityExtractor = extract_city,
+    extract_place: PlaceExtractor = extract_place,
     extract_date: DateExtractor = extract_date,
     today: date | None = None,
 ) -> dict[str, Any]:
@@ -357,8 +365,6 @@ def handle_message(
     text = (message or "").strip()
     today = today or date.today()
     step = state.get("step", "name")
-    city_list = list(CITIES)
-
     if not text:
         return _reply(state, "Please type a reply so I can continue.")
 
@@ -371,35 +377,40 @@ def handle_message(
             return _reply(state, f"Thanks, {text}. Which city are you flying from?")
 
         if step == "source":
-            city = extract_city(text, city_list)
-            if city is None:
+            place = extract_place(text)
+            if place is None:
                 return _reply(
                     state,
-                    f"I could not find that city. Please choose from: {', '.join(city_list)}.",
+                    "I could not find that city. Please name a real city, for example Delhi or London.",
                 )
-            state["source"] = city
+            state["source"] = place["city"]
+            state["source_country"] = place["country"]
+            state["source_code"] = place["code"]
             state["step"] = "destination"
             return _reply(
-                state, f"Got it, departing from {city}. Which city are you flying to?"
+                state,
+                f"Got it, departing from {place['city']}. Which city are you flying to?",
             )
 
         if step == "destination":
-            city = extract_city(text, city_list)
-            if city is None:
+            place = extract_place(text)
+            if place is None:
                 return _reply(
                     state,
-                    f"I could not find that city. Please choose from: {', '.join(city_list)}.",
+                    "I could not find that city. Please name a real city, for example Delhi or London.",
                 )
-            if city == state["source"]:
+            if place["city"].casefold() == state["source"].casefold():
                 return _reply(
                     state,
                     "The destination must be different from the departure city. Where would you like to fly to?",
                 )
-            state["destination"] = city
+            state["destination"] = place["city"]
+            state["destination_country"] = place["country"]
+            state["destination_code"] = place["code"]
             state["step"] = "date"
             return _reply(
                 state,
-                f"Flying from {state['source']} to {city}. What is your travel date? (for example 15 Jan 2027)",
+                f"Flying from {state['source']} to {state['destination']}. What is your travel date? (for example 15 Jan 2027)",
             )
 
         if step == "date":
@@ -429,7 +440,9 @@ def handle_message(
                     "Please answer yes or no: are you looking for a domestic flight?",
                 )
             # The route decides the answer, so the cities win over what the user said.
-            route_is_domestic = is_domestic(state["source"], state["destination"])
+            route_is_domestic = is_domestic(
+                state["source_country"], state["destination_country"]
+            )
             note = ""
             if answer != route_is_domestic:
                 kind = "a domestic" if route_is_domestic else "an international"
