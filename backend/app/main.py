@@ -7,41 +7,28 @@ sends it back with every message, so this server stores nothing.
 import base64
 import hashlib
 import io
-import json
 import logging
-import os
 import re
 import secrets
 import time
 import uuid
 from collections.abc import Callable
 from datetime import date
-from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
-import httpx
 import qrcode
 import qrcode.image.svg
-from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-# Load the project-root .env (backend/app/main.py -> parents[2]) so OPENROUTER_API_KEY is set.
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+from app.config import get_settings
+from app.llm import LLMError, extract_date, extract_place
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("skyline")
-
-SYSTEM_PROMPT = (Path(__file__).resolve().parent / "prompts" / "system.md").read_text(
-    encoding="utf-8"
-)
-
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
-MAX_TOKENS = 60  # the model only returns a short JSON value
 
 # ---------------------------------------------------------------- sample data
 
@@ -158,132 +145,6 @@ def make_qr_data_uri(payload: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode(
         "ascii"
     )
-
-
-# ------------------------------------------------------------------- OpenRouter
-
-
-class LLMError(Exception):
-    """Raised when OpenRouter cannot give a usable answer."""
-
-
-class LLMClient(Protocol):
-    """The only way the app talks to a model. Tests replace it with a fake."""
-
-    def complete_json(self, system_prompt: str, user_text: str) -> Any: ...
-
-
-class OpenRouterClient:
-    """The one LLMClient implementation: calls OpenRouter and returns the JSON "value"."""
-
-    def __init__(self, api_key: str, model: str) -> None:
-        self.api_key = api_key
-        self.model = model
-
-    def complete_json(self, system_prompt: str, user_text: str) -> Any:
-        # One retry if the reply cannot be read. Missing keys and provider errors are not retried.
-        try:
-            return self._complete_once(system_prompt, user_text)
-        except LLMError as error:
-            if "could not read" not in str(error):
-                raise
-            return self._complete_once(system_prompt, user_text)
-
-    def _complete_once(self, system_prompt: str, user_text: str) -> Any:
-        if not self.api_key:
-            raise LLMError(
-                "OPENROUTER_API_KEY is missing. Add it to the .env file at the project root and restart the server."
-            )
-        payload = {
-            "model": self.model,
-            "temperature": 0,
-            "max_tokens": MAX_TOKENS,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_text},
-            ],
-        }
-        try:
-            response = httpx.post(
-                OPENROUTER_URL,
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json=payload,
-                timeout=30.0,
-            )
-        except httpx.HTTPError as error:
-            raise LLMError("Could not reach OpenRouter.") from error
-
-        if response.status_code == 429:
-            raise LLMError(
-                "The assistant is busy right now. Please try again in a moment."
-            )
-        if response.status_code != 200:
-            raise LLMError(f"OpenRouter returned status {response.status_code}.")
-
-        try:
-            body = response.json()
-            usage = body.get("usage") or {}
-            logger.info(
-                "model_call model=%s total_tokens=%s",
-                self.model,
-                usage.get("total_tokens"),
-            )
-            content = body["choices"][0]["message"]["content"]
-            # Pull out the JSON object even if the model adds text or code fences.
-            match = re.search(r"\{.*\}", content, re.DOTALL)
-            return json.loads(match.group(0)).get("value")
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
-            raise LLMError("OpenRouter gave an answer I could not read.") from error
-
-
-def default_client() -> LLMClient:
-    # Reads the settings on each call so a changed .env is picked up after a restart.
-    return OpenRouterClient(
-        api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
-        model=os.getenv("OPENROUTER_MODEL", DEFAULT_MODEL),
-    )
-
-
-def extract_place(text: str, client: LLMClient | None = None) -> dict[str, str] | None:
-    """Ask the model for the city, country and main airport code of a place the user named.
-
-    Returns {"city", "country", "code"} or None. Every field is checked in code before use.
-    """
-    prompt = (
-        "Task: identify the city the user named. Reply with a JSON object of the form "
-        '{"value": {"city": "...", "country": "...", "code": "XXX"}}. '
-        "Use the English city name, the English country name, and the 3-letter IATA code of its main airport. "
-        'If the text does not name a real city, use {"value": null}.'
-    )
-    value = (client or default_client()).complete_json(
-        f"{SYSTEM_PROMPT}\n\n{prompt}", text
-    )
-    if not isinstance(value, dict):
-        return None
-    city = str(value.get("city") or "").strip()
-    country = str(value.get("country") or "").strip()
-    code = str(value.get("code") or "").strip().upper()
-    if not city or not country or not re.fullmatch(r"[A-Z]{3}", code):
-        return None
-    return {"city": city, "country": country, "code": code}
-
-
-def extract_date(text: str, today: date, client: LLMClient | None = None) -> str | None:
-    prompt = (
-        f"Task: today is {today.isoformat()}. Convert the user's travel date to YYYY-MM-DD. "
-        "If the year is missing, use the next occurrence on or after today. "
-        "If the text is not a date, use null. "
-        'Reply only with JSON such as {"value": "2027-01-15"} or {"value": null}.'
-    )
-    value = (client or default_client()).complete_json(
-        f"{SYSTEM_PROMPT}\n\n{prompt}", text
-    )
-    if not isinstance(value, str):
-        return None
-    try:
-        return date.fromisoformat(value).isoformat()
-    except ValueError:
-        return None
 
 
 # ------------------------------------------------------------- conversation flow
@@ -664,11 +525,11 @@ async def unexpected_error_handler(request: Request, exc: Exception):
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     # Reports whether a key is set, never the key itself.
-    configured = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
+    settings = get_settings()
     return {
         "status": "ok",
-        "model": os.getenv("OPENROUTER_MODEL", DEFAULT_MODEL),
-        "llm_configured": configured,
+        "model": settings.model,
+        "llm_configured": bool((settings.openrouter_api_key or "").strip()),
     }
 
 

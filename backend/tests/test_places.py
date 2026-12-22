@@ -1,4 +1,5 @@
-from app.main import LLMError, extract_place, is_domestic, search_flights
+from app.llm import LLMError, extract_date, extract_place
+from app.main import is_domestic, search_flights
 
 
 class FakeClient:
@@ -54,3 +55,30 @@ def test_connecting_stop_is_never_the_route_city():
     for flight in search_flights("Dubai", "Singapore", "2027-05-05", domestic=False):
         if flight["stops"]:
             assert flight["via"] not in ("Dubai", "Singapore")
+
+
+def test_fake_llm_client_from_conftest_drives_extract_place():
+    # Uses the shared FakeLLMClient so the conftest fake is exercised end to end.
+    from tests.conftest import FakeLLMClient
+
+    client = FakeLLMClient(
+        places={"tokyo": {"city": "Tokyo", "country": "Japan", "code": "HND"}}
+    )
+
+    assert extract_place("Tokyo", client) == {
+        "city": "Tokyo",
+        "country": "Japan",
+        "code": "HND",
+    }
+    assert extract_place("Nowhere", client) is None
+
+
+def test_fake_llm_client_from_conftest_drives_extract_date():
+    from datetime import date
+
+    from tests.conftest import FakeLLMClient
+
+    client = FakeLLMClient(dates={"2027-01-15": "2027-01-15"})
+
+    assert extract_date("2027-01-15", date(2026, 12, 22), client) == "2027-01-15"
+    assert extract_date("not a date", date(2026, 12, 22), client) is None

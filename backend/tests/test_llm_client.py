@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.main import LLMError, OpenRouterClient
+from app.llm import LLMError, OpenRouterClient
 
 
 class FakeResponse:
@@ -75,6 +75,6 @@ def test_unreadable_reply_is_retried_once(monkeypatch):
 
 
 def test_system_prompt_is_loaded_from_file():
-    from app.main import SYSTEM_PROMPT
+    from app.llm import SYSTEM_PROMPT
 
     assert "JSON object" in SYSTEM_PROMPT
