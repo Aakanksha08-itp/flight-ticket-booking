@@ -19,6 +19,7 @@ WRITE_MARKERS = ("create", "edit", "replace", "apply_patch", "write")
 
 
 def decide(event: dict) -> dict | None:
+    # Returns a deny decision for a write that contains a key-shaped string, else None.
     name = tool_name(event).lower()
     if not any(marker in name for marker in WRITE_MARKERS):
         return None

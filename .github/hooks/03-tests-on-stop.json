@@ -1,11 +1,11 @@
 {
   "hooks": {
-    "AgentStop": [
+    "Stop": [
       {
         "type": "command",
         "command": "python3 .github/hooks/scripts/tests_on_stop.py",
         "windows": "python .github/hooks/scripts/tests_on_stop.py",
-        "timeout": 150
+        "timeout": 300
       }
     ]
   }

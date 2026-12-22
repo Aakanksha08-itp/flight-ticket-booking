@@ -15,6 +15,7 @@ DANGEROUS = [
 
 
 def decide(event: dict) -> dict | None:
+    # Returns a deny decision for a dangerous terminal command, else None.
     if "terminal" not in tool_name(event).lower() and "bash" not in tool_name(event).lower():
         return None
     command = tool_text(event)
